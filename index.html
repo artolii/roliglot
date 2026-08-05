@@ -103,6 +103,16 @@
   .blitz-q b { color: var(--accent); }
   .blitz-opts { display: flex; flex-direction: column; gap: .45rem; }
 
+  .hangman { align-self: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin: .2rem 0; }
+  .hm-hint { font-size: .95rem; margin-bottom: .5rem; }
+  .hm-blanks { display: block; font-family: var(--display); font-size: 1.6rem; font-weight: 700; letter-spacing: .25em; color: var(--accent); text-align: center; margin: .4rem 0; min-height: 1.6rem; word-break: break-all; }
+  .hm-lives { text-align: center; font-size: 1rem; letter-spacing: .1em; margin-bottom: .6rem; }
+  .hm-keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: .35rem; }
+  .hm-key { font-family: var(--body); font-weight: 600; font-size: .95rem; padding: .5rem 0; border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
+  .hm-key:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+  .hm-key:disabled { opacity: .35; cursor: default; }
+  .hm-key.miss { background: var(--bad); color: #fff; border-color: var(--bad); opacity: .7; }
+
   .inputbar { border-top: 1px solid var(--line); padding: .75rem 1.1rem 1rem; background: var(--ground); }
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
   .chip, .mc button, .blitz-opts button { font-family: var(--body); font-size: .88rem; font-weight: 500; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: .45rem .95rem; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
@@ -527,7 +537,7 @@ function alive(t){ return t === flow; }
 function interrupt(){
   flow++; onInput = null;
   if (gameTimer) { clearInterval(gameTimer); gameTimer = null; }
-  document.querySelectorAll(".mc, .grid, .blitz").forEach(e => e.remove());
+  document.querySelectorAll(".mc, .grid, .blitz, .hangman").forEach(e => e.remove());
 }
 
 /* ---------- Spielmechanik: XP, Level, Combo, Abzeichen ---------- */
@@ -791,6 +801,7 @@ async function runSession(words, intro, opts){
     else if (mode === "listen") exerciseListen(w, cb, token);
     else if (mode === "scramble") exerciseScramble(w, cb, token);
     else if (mode === "cloze") exerciseCloze(w, cb, token);
+    else if (mode === "firstletter") exerciseFirstLetter(w, cb, token);
     else if (mode === "reverse") exerciseReverse(w, cb, token);
     else if (mode === "truefalse") exerciseTrueFalse(w, cb, token);
     else if (r && r.mastery >= 2 && Math.random() < 0.6) exerciseTyped(w, cb, false, token);
@@ -1026,6 +1037,266 @@ async function flashGame(){
   showCard();
 }
 
+/* ---------- Spiel: Wortraten (Hangman) ---------- */
+async function hangmanGame(){
+  const t = begin();
+  const queue = shuffle(gamePool(4));
+  if (!queue.length) { await botMsg("Dafür brauchst du ein paar Wörter – lern erst ein Set. ✨"); return menu(false); }
+  await botMsg("🪢 <b>Wortraten!</b> Errate das Wort Buchstabe für Buchstabe. 6 Fehler sind erlaubt." + (S.target === "zh" ? " (Rate das Pinyin.)" : ""));
+  if (!alive(t)) return;
+  let idx = 0, solved = 0;
+  const playWord = async () => {
+    if (!alive(t)) return;
+    if (idx >= queue.length) {
+      await botMsg("🪢 Fertig! <b>" + solved + " von " + queue.length + "</b> Wörter erraten.");
+      if (alive(t)) await checkBadges();
+      if (alive(t)) menu(false);
+      return;
+    }
+    const w = queue[idx];
+    const sol = (S.target === "zh" ? stripDia(w.py) : stripDia(norm(w.w))).replace(/[^a-z]/gi, "").toLowerCase();
+    if (sol.length < 2) { idx++; return playWord(); }
+    let lives = 6; const guessed = new Set();
+    const wrap = document.createElement("div"); wrap.className = "hangman";
+    wrap.innerHTML = '<div class="hm-hint">Bedeutung: <b>' + esc(w.t) + "</b></div><div class=\"hm-blanks\"></div><div class=\"hm-lives\"></div><div class=\"hm-keys\"></div>";
+    const blanksEl = wrap.querySelector(".hm-blanks"), livesEl = wrap.querySelector(".hm-lives"), keysEl = wrap.querySelector(".hm-keys");
+    const render = () => {
+      blanksEl.textContent = sol.split("").map(ch => guessed.has(ch) ? ch.toUpperCase() : "_").join(" ");
+      livesEl.textContent = "❤️".repeat(lives) + "🖤".repeat(6 - lives);
+    };
+    "abcdefghijklmnopqrstuvwxyz".split("").forEach(ch => {
+      const b = document.createElement("button"); b.className = "hm-key"; b.type = "button"; b.textContent = ch.toUpperCase();
+      b.addEventListener("click", async () => {
+        if (!alive(t) || b.disabled) return;
+        b.disabled = true;
+        if (sol.includes(ch)) guessed.add(ch);
+        else { lives--; b.classList.add("miss"); }
+        render();
+        const won = sol.split("").every(c => guessed.has(c));
+        if (won || lives <= 0) {
+          keysEl.querySelectorAll("button").forEach(x => x.disabled = true);
+          applyResult(w.id, won); gain(won, XP.typed);
+          wrap.remove();
+          if (won) { solved++; await botMsg('<span class="fb-good">Erraten! 🎉</span> <b class="vocab">' + esc(dispT(w)) + "</b> = " + esc(w.t) + '<span class="ex">' + exLine(w) + "</span>"); }
+          else await botMsg('<span class="fb-bad">Leider aufgebraucht.</span> Das Wort war <b class="vocab">' + esc(dispT(w)) + "</b> = " + esc(w.t) + '<span class="ex">' + exLine(w) + "</span>");
+          idx++; if (alive(t)) playWord();
+        }
+      });
+      keysEl.appendChild(b);
+    });
+    chat.appendChild(wrap); render(); scrollDown(); setInput(false); showMenuChip();
+  };
+  playWord();
+}
+
+/* ---------- Spiel: Marathon (Quiz bis zum ersten Fehler) ---------- */
+async function marathonGame(){
+  const t = begin();
+  const known = bank().filter(w => S.words[w.id]);
+  const pool = shuffle(shuffle(known).slice(0, 20).concat(newWords(10)));
+  if (pool.length < 4) { await botMsg("Dafür brauchst du ein paar Wörter mehr. ✨"); return menu(false); }
+  await botMsg("🏃 <b>Marathon!</b> Wie viele schaffst du in Folge? Ein einziger Fehler beendet den Lauf.");
+  if (!alive(t)) return;
+  let streak = 0;
+  const askOne = async () => {
+    if (!alive(t)) return;
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    const opts = shuffle([w, ...pickDistractors(w, 3)]);
+    await botMsg("🏃 <b>Lauf: " + streak + "</b> — Was heißt <b class=\"vocab\">" + esc(w.t) + "</b>?");
+    if (!alive(t)) return;
+    const box = document.createElement("div"); box.className = "mc";
+    opts.forEach(o => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+      b.addEventListener("click", async () => {
+        if (!alive(t) || b.disabled) return;
+        box.querySelectorAll("button").forEach(x => x.disabled = true); box.remove(); userMsg(dispT(o));
+        const ok = o.id === w.id; applyResult(w.id, ok);
+        if (ok) {
+          streak++; combo++; if (combo > (S.stats.bestCombo || 0)) S.stats.bestCombo = combo;
+          S.stats.xp = (S.stats.xp || 0) + XP.mc; save(); updateStreak();
+          if (alive(t)) askOne();
+        } else {
+          combo = 0; save(); updateStreak();
+          await botMsg('<span class="fb-bad">Falsch!</span> Richtig: <b class="vocab">' + esc(dispT(w)) + "</b> = " + esc(w.t) + '<span class="ex">' + exLine(w) + "</span>");
+          await botMsg("🏁 <b>Lauf beendet!</b> Du hast <b>" + streak + "</b> in Folge geschafft" + (streak >= 15 ? " – Wahnsinn! 🚀" : streak >= 7 ? " – stark! 💪" : ". 💚"));
+          if (alive(t)) await checkBadges();
+          if (alive(t)) menu(false);
+        }
+      });
+      box.appendChild(b);
+    });
+    chat.appendChild(box); scrollDown(); setInput(false); showMenuChip();
+  };
+  askOne();
+}
+
+/* ---------- Spiel: Tempo-Tippen (60 s getippt) ---------- */
+async function speedTypeGame(){
+  const t = begin();
+  const known = bank().filter(w => S.words[w.id]);
+  const pool = shuffle(shuffle(known).slice(0, 15).concat(newWords(8)));
+  if (pool.length < 3) { await botMsg("Dafür brauchst du ein paar Wörter mehr. ✨"); return menu(false); }
+  await botMsg("⌨️ <b>Tempo-Tippen!</b> 60 Sekunden – tippe so viele Übersetzungen wie möglich. Los!");
+  if (!alive(t)) return;
+  const wrap = document.createElement("div"); wrap.className = "blitz";
+  wrap.innerHTML = '<div class="blitz-top"><span>⌨️ Tempo</span><span class="blitz-score">0</span></div><div class="timerbar"><div class="timerfill"></div></div><div class="blitz-q"></div>';
+  chat.appendChild(wrap); scrollDown();
+  const scoreEl = wrap.querySelector(".blitz-score"), fill = wrap.querySelector(".timerfill"), qEl = wrap.querySelector(".blitz-q");
+  let score = 0, answered = 0, timeLeft = 60, done = false; const total = 60;
+  const nextWord = () => {
+    if (!alive(t) || done) return;
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    qEl.innerHTML = "Tippe: <b>" + esc(w.t) + "</b>" + (S.target === "zh" ? ' <span style="opacity:.7">(Pinyin)</span>' : "");
+    ask(v => {
+      if (done || !alive(t)) return;
+      answered++;
+      const ok = grade(v, w) !== "wrong";
+      applyResult(w.id, ok);
+      if (ok) { score++; scoreEl.textContent = score; combo++; if (combo > (S.stats.bestCombo || 0)) S.stats.bestCombo = combo; S.stats.xp = (S.stats.xp || 0) + XP.typed; }
+      else combo = 0;
+      save();
+      nextWord();
+    }, S.target === "zh" ? "Pinyin …" : "Übersetzung …");
+    showMenuChip();
+  };
+  nextWord();
+  gameTimer = setInterval(() => {
+    timeLeft--;
+    fill.style.width = Math.max(0, (timeLeft / total) * 100) + "%";
+    if (timeLeft <= 0) {
+      done = true; clearInterval(gameTimer); gameTimer = null;
+      onInput = null; setInput(false); wrap.remove(); updateStreak();
+      finishSpeed(t, score, answered);
+    }
+  }, 1000);
+}
+async function finishSpeed(t, score, answered){
+  if (!alive(t)) return;
+  save(); updateStreak();
+  const pct = answered ? Math.round(100 * score / answered) : 0;
+  await botMsg("⌨️ <b>Zeit um!</b> <b>" + score + " von " + answered + "</b> richtig getippt (" + pct + " %)" + (score >= 12 ? " – Wahnsinn! 🚀" : score >= 6 ? " – stark! 💪" : ". 💚"));
+  if (alive(t)) await checkBadges();
+  if (alive(t)) menu(false);
+}
+
+/* ---------- Übung: Erster Buchstabe (Wort mit Anfangshinweis tippen) ---------- */
+async function exerciseFirstLetter(w, next, token){
+  const sol = (S.target === "zh" ? stripDia(w.py) : stripDia(norm(w.w))).replace(/[^a-z]/gi, "");
+  if (sol.length < 2) return exerciseMC(w, next, token);
+  await botMsg("🔡 <b>" + esc(w.t) + "</b><span class=\"ex\">Beginnt mit <b>" + esc(sol.slice(0, 1).toUpperCase()) + "</b> · " + sol.length + " Buchstaben" + (S.target === "zh" ? " · Pinyin" : "") + "</span>");
+  if (!alive(token)) return;
+  ask(async v => {
+    if (!alive(token)) return;
+    chipsEl.innerHTML = "";
+    const g = grade(v, w); const ok = g !== "wrong";
+    applyResult(w.id, ok); const gg = gain(ok, ok ? XP.typed : XP.near); setInput(false);
+    if (ok) await botMsg('<span class="fb-good">' + praise() + '</span> <b class="vocab">' + esc(dispT(w)) + "</b>" + '<span class="ex">' + exLine(w) + "</span>" + comboTag(gg.combo));
+    else await botMsg('<span class="fb-bad">Knapp daneben.</span> Richtig: <b class="vocab">' + esc(dispT(w)) + "</b>" + '<span class="ex">' + exLine(w) + "</span>");
+    speakWord(w);
+    if (alive(token)) await maybeLevelUp(gg.leveled);
+    if (alive(token)) next(ok);
+  }, S.target === "zh" ? "Pinyin …" : "Wort eingeben …");
+  typedDunno(w, token, next);
+}
+
+/* ---------- Spiel: Reaktion (pro Frage nur wenige Sekunden) ---------- */
+async function reactionGame(){
+  const t = begin();
+  const known = bank().filter(w => S.words[w.id]);
+  const pool = shuffle(shuffle(known).slice(0, 15).concat(newWords(8)));
+  if (pool.length < 4) { await botMsg("Dafür brauchst du ein paar Wörter mehr. ✨"); return menu(false); }
+  await botMsg("⏱️ <b>Reaktion!</b> Pro Frage nur wenige Sekunden – schnell die richtige Bedeutung wählen!");
+  if (!alive(t)) return;
+  const N = 8; let idx = 0, right = 0;
+  const askOne = async () => {
+    if (!alive(t)) return;
+    if (idx >= N) {
+      await botMsg("⏱️ Fertig! <b>" + right + " von " + N + "</b> richtig.");
+      if (alive(t)) await checkBadges();
+      if (alive(t)) menu(false);
+      return;
+    }
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    const opts = shuffle([w, ...pickDistractors(w, 3)]);
+    await botMsg("⏱️ <b>" + (idx + 1) + "/" + N + "</b> — Was heißt <b class=\"vocab\">" + esc(w.t) + "</b>?");
+    if (!alive(t)) return;
+    const wrap = document.createElement("div"); wrap.className = "blitz";
+    wrap.innerHTML = '<div class="timerbar"><div class="timerfill"></div></div><div class="blitz-opts"></div>';
+    const fill = wrap.querySelector(".timerfill"), optsEl = wrap.querySelector(".blitz-opts");
+    let answered2 = false, tleft = 55;
+    const finishQ = (ok) => {
+      if (answered2) return; answered2 = true;
+      if (gameTimer) { clearInterval(gameTimer); gameTimer = null; }
+      wrap.remove();
+      applyResult(w.id, ok);
+      if (ok) { right++; combo++; if (combo > (S.stats.bestCombo || 0)) S.stats.bestCombo = combo; S.stats.xp = (S.stats.xp || 0) + XP.mc; }
+      else combo = 0;
+      save(); updateStreak(); idx++;
+      if (alive(t)) askOne();
+    };
+    opts.forEach(o => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+      b.addEventListener("click", () => { if (!alive(t) || answered2) return; userMsg(dispT(o)); finishQ(o.id === w.id); });
+      optsEl.appendChild(b);
+    });
+    chat.appendChild(wrap); scrollDown(); setInput(false); showMenuChip();
+    gameTimer = setInterval(() => {
+      tleft--; fill.style.width = Math.max(0, (tleft / 55) * 100) + "%";
+      if (tleft <= 0 && !answered2) { userMsg("⏱️ (zu langsam)"); finishQ(false); }
+    }, 100);
+  };
+  askOne();
+}
+
+/* ---------- Spiel: Vokabel-Bingo ---------- */
+async function bingoGame(){
+  const t = begin();
+  const known = bank().filter(w => S.words[w.id]);
+  const cells = shuffle(known.concat(newWords(9))).slice(0, 9);
+  if (cells.length < 9) { await botMsg("Für Bingo brauchst du mindestens 9 Wörter – lern erst ein paar Sätze. ✨"); return menu(false); }
+  await botMsg("🎲 <b>Vokabel-Bingo!</b> Ich nenne ein Wort – tippe im Raster seine Bedeutung. Eine volle Reihe, Spalte oder Diagonale gewinnt!");
+  if (!alive(t)) return;
+  const marked = new Array(9).fill(false);
+  const grid = document.createElement("div"); grid.className = "grid"; grid.style.gridTemplateColumns = "1fr 1fr 1fr";
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const hasLine = () => lines.some(l => l.every(i => marked[i]));
+  let current = null, calls = 0;
+  const win = async () => {
+    grid.remove();
+    const won = hasLine();
+    if (won) gain(true, XP.match);
+    await botMsg(won ? "🎉 <b>Bingo!</b> Eine Reihe ist komplett – super! 🎲" : "🎲 Feld voll! Gut gespielt.");
+    if (alive(t)) await checkBadges();
+    if (alive(t)) menu(false);
+  };
+  const nextCall = async () => {
+    if (!alive(t)) return;
+    if (hasLine() || marked.every(Boolean)) return win();
+    const rem = cells.map((w, i) => i).filter(i => !marked[i]);
+    current = cells[rem[Math.floor(Math.random() * rem.length)]];
+    calls++;
+    await botMsg("🎲 <b>" + calls + ".</b> Wie heißt <b class=\"vocab\">" + esc(dispT(current)) + "</b>? Tippe die Bedeutung.");
+  };
+  cells.forEach((w, i) => {
+    const b = document.createElement("button"); b.className = "tile"; b.type = "button"; b.textContent = w.t;
+    b.addEventListener("click", async () => {
+      if (!alive(t) || marked[i] || !current) return;
+      if (cells[i].id === current.id) {
+        marked[i] = true; b.classList.add("done"); b.disabled = true;
+        applyResult(current.id, true); save(); updateStreak();
+        if (hasLine()) return win();
+        if (alive(t)) nextCall();
+      } else {
+        applyResult(current.id, false); combo = 0; save();
+        b.classList.add("miss"); const bb = b; setTimeout(() => bb.classList.remove("miss"), 500);
+      }
+    });
+    grid.appendChild(b);
+  });
+  chat.appendChild(grid); scrollDown(); setInput(false); showMenuChip();
+  nextCall();
+}
+
 function gamesMenu(){
   const chips = [
     ["🃏 Paare finden", matchGame],
@@ -1132,6 +1403,12 @@ function allActions(){
   a.push(["↔️ Rückwärts-Quiz", () => runSession(gamePool(6), "🔁 <b>Rückwärts-Quiz!</b> Was bedeuten die Wörter?", { mode: "reverse" })]);
   a.push(["✅❌ Wahr oder Falsch", () => runSession(gamePool(6), "✅❌ <b>Wahr oder Falsch!</b> Stimmt die angezeigte Bedeutung?", { mode: "truefalse" })]);
   a.push(["🎴 Karteikarten", flashGame]);
+  a.push(["🪢 Wortraten", hangmanGame]);
+  a.push(["🏃 Marathon", marathonGame]);
+  a.push(["⌨️ Tempo-Tippen", speedTypeGame]);
+  a.push(["⏱️ Reaktion", reactionGame]);
+  a.push(["🎲 Bingo", bingoGame]);
+  a.push(["🔡 Erster Buchstabe", () => runSession(gamePool(6), "🔡 <b>Erster Buchstabe!</b> Tippe das Wort – du bekommst den Anfangsbuchstaben.", { mode: "firstletter" })]);
   a.push(["📈 Niveau ändern", switchLevel]);
   a.push(["🌐 Sprache wechseln", switchLanguage]);
   a.push(["📊 Fortschritt", showProgress]);
