@@ -510,6 +510,7 @@ function exLine(w){
 function rec(id){ if (!S.words[id]) S.words[id] = {mastery:0, next: today(), seen:0, correct:0}; return S.words[id]; }
 function applyResult(id, ok){
   const r = rec(id);
+  if (r.exposed) delete r.exposed;   /* aktiv beantwortet → normales Wort, nicht mehr nur „gesehen" */
   r.seen++;
   if (ok) { r.correct++; r.mastery = Math.min(5, r.mastery + 1); }
   else { r.mastery = Math.max(0, r.mastery - 1); }
@@ -522,7 +523,9 @@ function applyResult(id, ok){
   }
   save(); updateStreak();
 }
-function dueWords(){ const t = today(); return bank().filter(w => S.words[w.id] && S.words[w.id].next <= t); }
+function dueWords(){ const t = today(); return bank().filter(w => { const r = S.words[w.id]; return r && !r.exposed && r.next <= t; }); }
+/* Distraktoren, die als falsche Option gezeigt wurden, als „gesehen" merken – kommen so in spätere Übungen */
+function markSeen(w){ if (!S.words[w.id]) S.words[w.id] = { mastery: 0, next: addDays(1), seen: 0, correct: 0, exposed: true }; }
 function newWords(n, topic){
   const ui = Math.max(0, LEVELS.indexOf(S.level));
   const rank = w => { const d = LEVELS.indexOf(w.cefr) - ui; return d === 0 ? 0 : d < 0 ? -d * 2 : d * 2 + 1; };
@@ -592,10 +595,15 @@ async function checkBadges(){
 const PRAISE = ["Stark! 💪","Genau! ✨","Sehr gut!","Perfekt!","Richtig – gut gemacht!"];
 function praise(){ return PRAISE[Math.floor(Math.random()*PRAISE.length)]; }
 function pickDistractors(w, n){
-  const same = bank().filter(x => x.id !== w.id && x.pos === w.pos);
-  const other = bank().filter(x => x.id !== w.id && x.pos !== w.pos);
-  const d = shuffle(same).slice(0, n);
-  while (d.length < n && other.length) d.push(shuffle(other)[d.length]);
+  const wl = LEVELS.indexOf(w.cefr);
+  const near = bank().filter(x => x.id !== w.id && Math.abs(LEVELS.indexOf(x.cefr) - wl) <= 1);
+  const pools = [ near.filter(x => x.pos === w.pos), near.filter(x => x.pos !== w.pos), bank().filter(x => x.id !== w.id) ];
+  const d = [], used = new Set([w.id]);
+  for (const pool of pools) {
+    for (const x of shuffle(pool)) { if (d.length >= n) break; if (!used.has(x.id)) { used.add(x.id); d.push(x); } }
+    if (d.length >= n) break;
+  }
+  d.forEach(markSeen);   /* gezeigte Optionen als „gesehen" markieren → in spätere Übungen einbeziehen */
   return d;
 }
 /* „Ich weiß es nicht“ – Lösung zeigen (zählt als noch nicht gekonnt) */
