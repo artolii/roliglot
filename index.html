@@ -133,23 +133,19 @@
   .dots i:nth-child(3) { animation-delay: .4s; }
   @keyframes blink { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 
-  /* Handy: deutlich größere Schrift, damit alles gut lesbar ist */
+  /* Handy: kompakt-lesbare Schrift – füllt den Bildschirm, alles auf einen Blick */
   @media (max-width: 760px) {
-    html { font-size: 20px; }                 /* skaliert alle rem-Größen ~25% hoch */
-    .msg { max-width: 92%; font-size: 1.05rem; line-height: 1.55; }
-    .msg .ex { font-size: .95rem; }
-    .chip, .mc button, .blitz-opts button, .tile { font-size: 1rem; padding: .6rem 1rem; }
-    .tile { min-height: 66px; }
-    .row input { font-size: 1.05rem; padding: .7rem .8rem; min-width: 0; }
-    .send { font-size: 1rem; padding: .7rem .95rem; flex-shrink: 0; }
-    .wordmark { font-size: 1.5rem; }
-    .head-sub { font-size: .85rem; }
-    .hm-key { font-size: 1.05rem; padding: .6rem 0; }
-    .hm-blanks { font-size: 1.8rem; }
-    .blitz-q { font-size: 1.15rem; }
-  }
-  @media (max-width: 430px) {
-    html { font-size: 21px; }                 /* kleine Phones: noch etwas größer */
+    html { font-size: 17px; }                 /* gut lesbar, aber kompakt */
+    .msg { max-width: 90%; font-size: 1.02rem; line-height: 1.5; }
+    .msg .ex { font-size: .9rem; }
+    .chip, .mc button, .blitz-opts button, .tile { font-size: .98rem; padding: .5rem .9rem; }
+    .tile { min-height: 56px; }
+    .row input { font-size: 1rem; padding: .6rem .75rem; min-width: 0; }
+    .send { font-size: 1rem; padding: .6rem .9rem; flex-shrink: 0; }
+    .wordmark { font-size: 1.4rem; }
+    .hm-key { font-size: 1rem; padding: .5rem 0; }
+    .hm-blanks { font-size: 1.6rem; }
+    .blitz-q { font-size: 1.1rem; }
   }
 </style>
 
