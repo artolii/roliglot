@@ -554,7 +554,9 @@ function markSeen(w){ if (!S.words[w.id]) S.words[w.id] = { mastery: 0, next: ad
 function newWords(n, topic){
   const ui = Math.max(0, LEVELS.indexOf(S.level));
   const rank = w => { const d = LEVELS.indexOf(w.cefr) - ui; return d === 0 ? 0 : d < 0 ? -d * 2 : d * 2 + 1; };
-  return bank().filter(w => !S.words[w.id] && (!topic || getTopic(w) === topic)).sort((a, b) => rank(a) - rank(b)).slice(0, n);
+  /* Erst mischen, dann stabil nach Level-Nähe sortieren: gleiche Stufe bleibt bevorzugt,
+     aber bei jedem Aufruf (App-Neustart / Klick auf „Neue Wörter") kommen andere Wörter dieser Stufe. */
+  return shuffle(bank().filter(w => !S.words[w.id] && (!topic || getTopic(w) === topic))).sort((a, b) => rank(a) - rank(b)).slice(0, n);
 }
 function shuffle(a){ a = a.slice(); for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 
