@@ -146,7 +146,7 @@
     .hm-key { font-size: 1rem; padding: .5rem 0; }
     .hm-blanks { font-size: 1.6rem; }
     .blitz-q { font-size: 1.1rem; }
-    .lang-label { display: none; }           /* auf dem Handy nur der Globus 🌐, spart Platz */
+    .ctrl-label { display: none; }           /* auf dem Handy nur die Icons (🌐 📈 拼), spart Platz */
   }
 </style>
 
@@ -156,8 +156,10 @@
       <h1 class="wordmark">parloly<span>.</span></h1>
       <div class="head-sub" id="headsub">Dein Sprachtrainer</div>
     </div>
-    <div style="margin-left:auto; display:flex; align-items:center; gap:.5rem;">
-      <button class="voice-toggle" id="langbtn" type="button" title="Sprache wechseln – jederzeit" aria-label="Sprache wechseln" style="display:none">🌐<span class="lang-label"> Sprache</span></button>
+    <div style="margin-left:auto; display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.5rem;">
+      <button class="voice-toggle" id="langbtn" type="button" title="Sprache wechseln – jederzeit" aria-label="Sprache wechseln" style="display:none">🌐<span class="ctrl-label"> Sprache</span></button>
+      <button class="voice-toggle" id="lvlbtn" type="button" title="Niveau ändern – jederzeit" aria-label="Niveau ändern" style="display:none">📈<span class="ctrl-label"> Niveau</span></button>
+      <button class="voice-toggle" id="pybtn" type="button" title="Pinyin ein-/ausblenden" aria-label="Pinyin ein- oder ausblenden" aria-pressed="true" style="display:none">拼<span class="ctrl-label"> Pinyin</span></button>
       <button class="voice-toggle" id="menubtn" type="button" title="Menü – jederzeit zu jeder Übung oder jedem Spiel wechseln" style="display:none">☰</button>
       <div class="streak" id="lvlpill" title="Dein Level">⭐ 1</div>
       <div class="streak" id="streak" title="Tage in Folge geübt">🔥 0</div>
@@ -423,7 +425,7 @@ function submit(){
   const v = inp.value.trim();
   if (!v || !onInput) return;
   inp.value = "";
-  const shown = (S.target === "zh" && /[一-鿿]/.test(v)) ? v + "  ·  " + annotatePinyin(v) : v;
+  const shown = (S.target === "zh" && pyOn() && /[一-鿿]/.test(v)) ? v + "  ·  " + annotatePinyin(v) : v;
   userMsg(shown);
   const h = onInput; onInput = null; h(v);
 }
@@ -467,7 +469,8 @@ function annotatePinyin(t){
 }
 
 /* ---------- Sprach-Helfer ---------- */
-function dispT(w){ return S.target === "zh" ? w.w + " (" + w.py + ")" : w.w; }
+function pyOn(){ return S.pinyin !== false; }   /* Pinyin standardmäßig an; über Kopfzeilen-Schalter abschaltbar */
+function dispT(w){ return S.target === "zh" ? (pyOn() ? w.w + " (" + w.py + ")" : w.w) : w.w; }
 function stripDia(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function norm(s){
   let x = s.toLowerCase().trim().replace(/\s+/g, " ");
@@ -515,7 +518,7 @@ function articleHintIfMissing(answer, w){
 }
 function exLine(w){
   let ex = esc(w.ex);
-  if (w.ex && S.target === "zh") {                       /* Beispielsatz bei Mandarin mit Pinyin */
+  if (w.ex && S.target === "zh" && pyOn()) {             /* Beispielsatz bei Mandarin mit Pinyin */
     const py = annotatePinyin(w.ex);
     if (py) ex += ' <span style="opacity:.75">(' + esc(py) + ")</span>";
   }
@@ -780,7 +783,7 @@ function blankExample(w){
 function clozeSolution(w){
   if (S.target === "zh" && w.ex) {
     return '<span class="ex" style="font-style:normal;font-size:1.05rem;color:var(--ink)">' + esc(w.ex) + "</span>"
-         + '<span class="ex">' + esc(annotatePinyin(w.ex)) + (w.ext ? " — " + esc(w.ext) : "") + "</span>";
+         + '<span class="ex">' + (pyOn() ? esc(annotatePinyin(w.ex)) + (w.ext ? " — " : "") : "") + (w.ext ? esc(w.ext) : "") + "</span>";
   }
   return '<span class="ex">' + exLine(w) + "</span>";
 }
@@ -874,7 +877,7 @@ async function matchGame(){
   const cards = [];
   words.forEach(w => {
     cards.push({wid:w.id, label: w.w});                                                     /* Karte 1: nur Hanzi/Wort */
-    cards.push({wid:w.id, label: S.target === "zh" ? w.t + " · " + w.py : w.t});            /* Karte 2: Übersetzung (+ Pinyin bei Mandarin) */
+    cards.push({wid:w.id, label: (S.target === "zh" && pyOn()) ? w.t + " · " + w.py : w.t});  /* Karte 2: Übersetzung (+ Pinyin bei Mandarin) */
   });
   const deck = shuffle(cards);
   const grid = document.createElement("div"); grid.className = "grid";
@@ -1460,6 +1463,7 @@ async function switchLanguage(){
   await botMsg("Welche Sprache möchtest du jetzt trainieren? Dein Fortschritt in den anderen Sprachen bleibt gespeichert.");
   setChips(langChips(async code => {
     S.target = code; save();
+    updatePyBtn();
     headsub.textContent = LANGNAME[code] + "-Training";
     await botMsg("Weiter mit " + LANGFLAG[code] + " <b>" + LANGNAME[code] + "</b>!" + (code === "zh" ? " Antworte bei Tipp-Übungen einfach in <b>Pinyin</b> (Töne darfst du weglassen) oder in Zeichen." : ""));
     menu(false);
@@ -1533,6 +1537,24 @@ document.getElementById("langbtn").addEventListener("click", () => {
   if (!S.onboarded) return;
   chipsEl.innerHTML = ""; interrupt(); switchLanguage();
 });
+document.getElementById("lvlbtn").addEventListener("click", () => {
+  if (!S.onboarded) return;
+  chipsEl.innerHTML = ""; interrupt(); switchLevel();
+});
+/* Pinyin-Schalter: blendet Pinyin überall ein/aus – nur bei Mandarin sichtbar */
+function updatePyBtn(){
+  const btn = document.getElementById("pybtn");
+  btn.style.display = (S.onboarded && S.target === "zh") ? "" : "none";
+  btn.setAttribute("aria-pressed", pyOn() ? "true" : "false");
+  btn.title = pyOn() ? "Pinyin ausblenden" : "Pinyin einblenden";
+}
+document.getElementById("pybtn").addEventListener("click", async () => {
+  if (!S.onboarded) return;
+  S.pinyin = !pyOn(); save(); updatePyBtn();
+  await botMsg(pyOn()
+    ? "拼 <b>Pinyin an</b> – chinesische Wörter zeige ich jetzt wieder mit Pinyin."
+    : "拼 <b>Pinyin aus</b> – ich zeige die Wörter nur noch in Zeichen (Hanzi). Antworten darfst du weiterhin in Pinyin tippen.");
+});
 
 /* ---------- Onboarding ---------- */
 async function onboarding(){
@@ -1558,6 +1580,8 @@ async function onboarding(){
     await botMsg("So funktioniert's: Neue Wörter lernst du " + (S.target === "zh" ? "nach den offiziellen <b>HSK-Stufen</b> (HSK 1–6)" : "nach <b>GER-Niveaus</b> (A1–C2)") + ". Über <b>☰</b> oben kannst du <b>jederzeit</b> Übung, Niveau oder Sprache wechseln. Starten wir?");
     document.getElementById("menubtn").style.display = "";
     document.getElementById("langbtn").style.display = "";
+    document.getElementById("lvlbtn").style.display = "";
+    updatePyBtn();
     setChips([ ["✨ Ja, erste Wörter lernen", learnNew], ["📊 Erst Fortschritt ansehen", showProgress] ]);
   }
 }
@@ -1570,6 +1594,8 @@ if (!S.onboarded || !BANKS[S.target]) onboarding();
 else {
   document.getElementById("menubtn").style.display = "";
   document.getElementById("langbtn").style.display = "";
+  document.getElementById("lvlbtn").style.display = "";
+  updatePyBtn();
   headsub.textContent = LANGNAME[S.target] + "-Training";
   menu(true);
 }
