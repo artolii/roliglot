@@ -146,6 +146,7 @@
     .hm-key { font-size: 1rem; padding: .5rem 0; }
     .hm-blanks { font-size: 1.6rem; }
     .blitz-q { font-size: 1.1rem; }
+    .lang-label { display: none; }           /* auf dem Handy nur der Globus 🌐, spart Platz */
   }
 </style>
 
@@ -156,6 +157,7 @@
       <div class="head-sub" id="headsub">Dein Sprachtrainer</div>
     </div>
     <div style="margin-left:auto; display:flex; align-items:center; gap:.5rem;">
+      <button class="voice-toggle" id="langbtn" type="button" title="Sprache wechseln – jederzeit" aria-label="Sprache wechseln" style="display:none">🌐<span class="lang-label"> Sprache</span></button>
       <button class="voice-toggle" id="menubtn" type="button" title="Menü – jederzeit zu jeder Übung oder jedem Spiel wechseln" style="display:none">☰</button>
       <div class="streak" id="lvlpill" title="Dein Level">⭐ 1</div>
       <div class="streak" id="streak" title="Tage in Folge geübt">🔥 0</div>
@@ -1527,6 +1529,10 @@ function openSwitchMenu(){
   if (running) botMsg("Wähle jederzeit eine Übung oder ein Spiel – deine aktuelle Aktivität läuft bis dahin weiter:");
 }
 document.getElementById("menubtn").addEventListener("click", openSwitchMenu);
+document.getElementById("langbtn").addEventListener("click", () => {
+  if (!S.onboarded) return;
+  chipsEl.innerHTML = ""; interrupt(); switchLanguage();
+});
 
 /* ---------- Onboarding ---------- */
 async function onboarding(){
@@ -1551,6 +1557,7 @@ async function onboarding(){
     await botMsg("Alles klar" + (S.name ? ", <b>" + esc(S.name) + "</b>" : "") + "! 🎉 Dein Plan: kurze Runden, jeden Tag ein bisschen – ich kümmere mich um die Wiederholung." + (S.target === "zh" ? " Bei Tipp-Übungen kannst du in <b>Pinyin</b> antworten (Töne darfst du weglassen)." : ""));
     await botMsg("So funktioniert's: Neue Wörter lernst du " + (S.target === "zh" ? "nach den offiziellen <b>HSK-Stufen</b> (HSK 1–6)" : "nach <b>GER-Niveaus</b> (A1–C2)") + ". Über <b>☰</b> oben kannst du <b>jederzeit</b> Übung, Niveau oder Sprache wechseln. Starten wir?");
     document.getElementById("menubtn").style.display = "";
+    document.getElementById("langbtn").style.display = "";
     setChips([ ["✨ Ja, erste Wörter lernen", learnNew], ["📊 Erst Fortschritt ansehen", showProgress] ]);
   }
 }
@@ -1562,6 +1569,7 @@ setInput(false, "Wähle oben eine Option …");
 if (!S.onboarded || !BANKS[S.target]) onboarding();
 else {
   document.getElementById("menubtn").style.display = "";
+  document.getElementById("langbtn").style.display = "";
   headsub.textContent = LANGNAME[S.target] + "-Training";
   menu(true);
 }
