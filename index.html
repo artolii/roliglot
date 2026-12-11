@@ -470,9 +470,11 @@ function annotatePinyin(t){
 
 /* ---------- Sprach-Helfer ---------- */
 function pyOn(){ return S.pinyin !== false; }   /* Pinyin standardmäßig an; über Kopfzeilen-Schalter abschaltbar */
-function dispT(w){ return S.target === "zh" ? (pyOn() ? w.w + " (" + w.py + ")" : w.w) : w.w; }
-/* Beim Lernen neuer Wörter immer mit Pinyin – unabhängig vom Schalter (der nur die Übungen betrifft) */
-function dispTpy(w){ return S.target === "zh" ? w.w + " (" + w.py + ")" : w.w; }
+/* dispT = Lernen & Auflösung: IMMER mit Pinyin (der Schalter betrifft nur das Abfragen). */
+function dispT(w){ return S.target === "zh" ? w.w + " (" + w.py + ")" : w.w; }
+function dispTpy(w){ return dispT(w); }   /* Alias – historischer Name, immer mit Pinyin */
+/* dispTq = Frage & Antwortvorschläge: Pinyin nur, wenn der Schalter an ist (sonst reines Hanzi zum Erkennen). */
+function dispTq(w){ return (S.target === "zh" && !pyOn()) ? w.w : dispT(w); }
 function stripDia(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function norm(s){
   let x = s.toLowerCase().trim().replace(/\s+/g, " ");
@@ -518,9 +520,9 @@ function articleHintIfMissing(answer, w){
   const art = /^l'/.test(w.w) ? "l'" : w.w.split(" ")[0];
   return answer.toLowerCase().trim().startsWith(art) ? "" : articleHint(w);
 }
-function exLine(w, forcePy){
+function exLine(w){
   let ex = esc(w.ex);
-  if (w.ex && S.target === "zh" && (pyOn() || forcePy)) { /* Beispielsatz bei Mandarin mit Pinyin */
+  if (w.ex && S.target === "zh") {                        /* Beispielsatz steht nur in Auflösung/Lernen – immer mit Pinyin */
     const py = annotatePinyin(w.ex);
     if (py) ex += ' <span style="opacity:.75">(' + esc(py) + ")</span>";
   }
@@ -661,11 +663,11 @@ async function exerciseMC(w, next, token){
   if (!alive(token)) return;
   const box = document.createElement("div"); box.className = "mc";
   opts.forEach(o => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+    const b = document.createElement("button"); b.type = "button"; b.textContent = dispTq(o);
     b.addEventListener("click", async () => {
       if (!alive(token) || b.disabled) return;
       box.querySelectorAll("button").forEach(x => x.disabled = true);
-      box.remove(); userMsg(dispT(o));
+      box.remove(); userMsg(dispTq(o));
       const ok = o.id === w.id;
       applyResult(w.id, ok); const g = gain(ok, XP.mc);
       if (ok) await botMsg('<span class="fb-good">' + praise() + '</span><span class="ex">' + exLine(w) + "</span>" + comboTag(g.combo));
@@ -785,7 +787,7 @@ function blankExample(w){
 function clozeSolution(w){
   if (S.target === "zh" && w.ex) {
     return '<span class="ex" style="font-style:normal;font-size:1.05rem;color:var(--ink)">' + esc(w.ex) + "</span>"
-         + '<span class="ex">' + (pyOn() ? esc(annotatePinyin(w.ex)) + (w.ext ? " — " : "") : "") + (w.ext ? esc(w.ext) : "") + "</span>";
+         + '<span class="ex">' + esc(annotatePinyin(w.ex)) + (w.ext ? " — " + esc(w.ext) : "") + "</span>";
   }
   return '<span class="ex">' + exLine(w) + "</span>";
 }
@@ -797,11 +799,11 @@ async function exerciseCloze(w, next, token){
   if (!alive(token)) return;
   const box = document.createElement("div"); box.className = "mc";
   opts.forEach(o => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+    const b = document.createElement("button"); b.type = "button"; b.textContent = dispTq(o);
     b.addEventListener("click", async () => {
       if (!alive(token) || b.disabled) return;
       box.querySelectorAll("button").forEach(x => x.disabled = true);
-      box.remove(); userMsg(dispT(o));
+      box.remove(); userMsg(dispTq(o));
       const ok = o.id === w.id;
       applyResult(w.id, ok); const g = gain(ok, XP.mc);
       if (ok) await botMsg('<span class="fb-good">' + praise() + '</span>' + clozeSolution(w) + comboTag(g.combo));
@@ -948,7 +950,7 @@ async function blitzRound(){
     qEl.innerHTML = "Was heißt <b>" + esc(w.t) + "</b>?";
     optsEl.innerHTML = "";
     opts.forEach(o => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+      const b = document.createElement("button"); b.type = "button"; b.textContent = dispTq(o);
       b.addEventListener("click", () => {
         if (!alive(t) || done) return;
         const ok = o.id === w.id;
@@ -985,7 +987,7 @@ async function finishBlitz(t, score, answered){
 /* ---------- Spiel: Rückwärts-Quiz (Zielwort → Bedeutung) ---------- */
 async function exerciseReverse(w, next, token){
   const opts = shuffle([w, ...pickDistractors(w, 3)]);
-  await botMsg("🔁 Was bedeutet <b class=\"vocab\">" + esc(dispT(w)) + "</b>?");
+  await botMsg("🔁 Was bedeutet <b class=\"vocab\">" + esc(dispTq(w)) + "</b>?");
   if (!alive(token)) return;
   const box = document.createElement("div"); box.className = "mc";
   opts.forEach(o => {
@@ -1012,7 +1014,7 @@ async function exerciseTrueFalse(w, next, token){
   const showTrue = Math.random() < 0.5;
   const shown = showTrue ? w.t : (pickDistractors(w, 1)[0] || w).t;
   const isTrue = (shown === w.t);
-  await botMsg("✅❌ <b>Stimmt das?</b><span class=\"ex\" style=\"font-style:normal;font-size:1.05rem;color:var(--ink)\"><b class=\"vocab\">" + esc(dispT(w)) + "</b> = " + esc(shown) + "</span>");
+  await botMsg("✅❌ <b>Stimmt das?</b><span class=\"ex\" style=\"font-style:normal;font-size:1.05rem;color:var(--ink)\"><b class=\"vocab\">" + esc(dispTq(w)) + "</b> = " + esc(shown) + "</span>");
   if (!alive(token)) return;
   const box = document.createElement("div"); box.className = "mc";
   [["✅ Stimmt", true], ["❌ Falsch", false]].forEach(pair => {
@@ -1051,7 +1053,7 @@ async function flashGame(){
       return;
     }
     const w = queue[i];
-    await botMsg("🎴 <b class=\"vocab\" style=\"font-size:1.25rem\">" + esc(dispT(w)) + "</b><span class=\"ex\">Was bedeutet das?</span>");
+    await botMsg("🎴 <b class=\"vocab\" style=\"font-size:1.25rem\">" + esc(dispTq(w)) + "</b><span class=\"ex\">Was bedeutet das?</span>");
     if (!alive(t)) return;
     setChipsRaw([["🔄 Umdrehen", async () => {
       if (!alive(t)) return;
@@ -1137,10 +1139,10 @@ async function marathonGame(){
     if (!alive(t)) return;
     const box = document.createElement("div"); box.className = "mc";
     opts.forEach(o => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
+      const b = document.createElement("button"); b.type = "button"; b.textContent = dispTq(o);
       b.addEventListener("click", async () => {
         if (!alive(t) || b.disabled) return;
-        box.querySelectorAll("button").forEach(x => x.disabled = true); box.remove(); userMsg(dispT(o));
+        box.querySelectorAll("button").forEach(x => x.disabled = true); box.remove(); userMsg(dispTq(o));
         const ok = o.id === w.id; applyResult(w.id, ok);
         if (ok) {
           streak++; combo++; if (combo > (S.stats.bestCombo || 0)) S.stats.bestCombo = combo;
@@ -1266,8 +1268,8 @@ async function reactionGame(){
       if (alive(t)) askOne();
     };
     opts.forEach(o => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = dispT(o);
-      b.addEventListener("click", () => { if (!alive(t) || answered2) return; userMsg(dispT(o)); finishQ(o.id === w.id); });
+      const b = document.createElement("button"); b.type = "button"; b.textContent = dispTq(o);
+      b.addEventListener("click", () => { if (!alive(t) || answered2) return; userMsg(dispTq(o)); finishQ(o.id === w.id); });
       optsEl.appendChild(b);
     });
     chat.appendChild(wrap); scrollDown(); setInput(false); showMenuChip();
@@ -1306,7 +1308,7 @@ async function bingoGame(){
     const rem = cells.map((w, i) => i).filter(i => !marked[i]);
     current = cells[rem[Math.floor(Math.random() * rem.length)]];
     calls++;
-    await botMsg("🎲 <b>" + calls + ".</b> Wie heißt <b class=\"vocab\">" + esc(dispT(current)) + "</b>? Tippe die Bedeutung.");
+    await botMsg("🎲 <b>" + calls + ".</b> Wie heißt <b class=\"vocab\">" + esc(dispTq(current)) + "</b>? Tippe die Bedeutung.");
   };
   cells.forEach((w, i) => {
     const b = document.createElement("button"); b.className = "tile"; b.type = "button"; b.textContent = w.t;
@@ -1371,7 +1373,7 @@ async function learnTopic(topic){
   for (const w of ws) {
     if (!alive(t)) return;
     rec(w.id); S.words[w.id].next = addDays(1);
-    await botMsg("<b class=\"vocab\">" + esc(dispTpy(w)) + "</b> = " + esc(w.t) + " <span class=\"ex\">(" + esc(w.pos) + ", " + esc(w.cefr) + ") " + exLine(w, true) + "</span>", 700);
+    await botMsg("<b class=\"vocab\">" + esc(dispT(w)) + "</b> = " + esc(w.t) + " <span class=\"ex\">(" + esc(w.pos) + ", " + esc(w.cefr) + ") " + exLine(w) + "</span>", 700);
     introEls.push(chat.lastElementChild);
     speakWord(w);
   }
@@ -1485,7 +1487,7 @@ async function placementTest(done){
     if (!poolL.length) { idx++; return askOne(); }
     const w = poolL[Math.floor(Math.random() * poolL.length)];
     const opts = shuffle([w, ...pickDistractors(w, 3)]);
-    await botMsg("<b>" + (idx + 1) + "/" + LEVELS.length + " · " + lvl + "</b> — Was bedeutet <b class=\"vocab\">" + esc(dispT(w)) + "</b>?");
+    await botMsg("<b>" + (idx + 1) + "/" + LEVELS.length + " · " + lvl + "</b> — Was bedeutet <b class=\"vocab\">" + esc(dispTq(w)) + "</b>?");
     if (!alive(t)) return;
     const box = document.createElement("div"); box.className = "mc";
     opts.forEach(o => {
