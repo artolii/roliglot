@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Parloly – Sprachtrainer</title>
+<title>roliglot – Sprachtrainer</title>
 <style>
   :root {
     --ground: #F4F6F5; --surface: #FFFFFF; --surface-2: #EAEFED;
@@ -153,7 +153,7 @@
 <div class="app">
   <header>
     <div>
-      <h1 class="wordmark">parloly<span>.</span></h1>
+      <h1 class="wordmark">roliglot<span>.</span></h1>
       <div class="head-sub" id="headsub">Dein Sprachtrainer</div>
     </div>
     <div style="margin-left:auto; display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.5rem;">
@@ -391,7 +391,7 @@ function userMsg(text){ const m = document.createElement("div"); m.className = "
 function botMsg(html, delay){
   return new Promise(res => {
     const t = document.createElement("div"); t.className = "msg bot";
-    t.innerHTML = '<span class="dots" aria-label="Parloly schreibt"><i></i><i></i><i></i></span>';
+    t.innerHTML = '<span class="dots" aria-label="roliglot schreibt"><i></i><i></i><i></i></span>';
     chat.appendChild(t); scrollDown();
     setTimeout(() => { t.innerHTML = html; scrollDown(); res(); }, delay == null ? 500 : delay);
   });
@@ -1416,7 +1416,7 @@ async function showProgress(){
     + '<button class="reset-link" id="resetbtn">Alle Daten zurücksetzen</button>'
   );
   c.querySelector("#resetbtn").addEventListener("click", () => {
-    if (confirm("Wirklich alle Parloly-Daten in diesem Browser löschen?")) { localStorage.removeItem(KEY); S = fresh(); location.reload(); }
+    if (confirm("Wirklich alle roliglot-Daten in diesem Browser löschen?")) { localStorage.removeItem(KEY); S = fresh(); location.reload(); }
   });
   menu(false);
 }
@@ -1562,7 +1562,7 @@ document.getElementById("pybtn").addEventListener("click", async () => {
 
 /* ---------- Onboarding ---------- */
 async function onboarding(){
-  await botMsg("Hallo! Ich bin <b>Parloly</b> 🦜 – dein persönlicher Sprachtrainer. Ich merke mir jedes Wort, das du übst, und bringe es genau dann zurück, wenn du es wiederholen solltest.");
+  await botMsg("Hallo! Ich bin <b>roliglot</b> 🦜 – dein persönlicher Sprachtrainer. Ich merke mir jedes Wort, das du übst, und bringe es genau dann zurück, wenn du es wiederholen solltest.");
   await botMsg("Welche Sprache möchtest du trainieren?");
   setChips(langChips(code => { S.target = code; stepLevel(); }));
   async function stepLevel(){
