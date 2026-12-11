@@ -471,6 +471,8 @@ function annotatePinyin(t){
 /* ---------- Sprach-Helfer ---------- */
 function pyOn(){ return S.pinyin !== false; }   /* Pinyin standardmäßig an; über Kopfzeilen-Schalter abschaltbar */
 function dispT(w){ return S.target === "zh" ? (pyOn() ? w.w + " (" + w.py + ")" : w.w) : w.w; }
+/* Beim Lernen neuer Wörter immer mit Pinyin – unabhängig vom Schalter (der nur die Übungen betrifft) */
+function dispTpy(w){ return S.target === "zh" ? w.w + " (" + w.py + ")" : w.w; }
 function stripDia(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function norm(s){
   let x = s.toLowerCase().trim().replace(/\s+/g, " ");
@@ -516,9 +518,9 @@ function articleHintIfMissing(answer, w){
   const art = /^l'/.test(w.w) ? "l'" : w.w.split(" ")[0];
   return answer.toLowerCase().trim().startsWith(art) ? "" : articleHint(w);
 }
-function exLine(w){
+function exLine(w, forcePy){
   let ex = esc(w.ex);
-  if (w.ex && S.target === "zh" && pyOn()) {             /* Beispielsatz bei Mandarin mit Pinyin */
+  if (w.ex && S.target === "zh" && (pyOn() || forcePy)) { /* Beispielsatz bei Mandarin mit Pinyin */
     const py = annotatePinyin(w.ex);
     if (py) ex += ' <span style="opacity:.75">(' + esc(py) + ")</span>";
   }
@@ -1369,7 +1371,7 @@ async function learnTopic(topic){
   for (const w of ws) {
     if (!alive(t)) return;
     rec(w.id); S.words[w.id].next = addDays(1);
-    await botMsg("<b class=\"vocab\">" + esc(dispT(w)) + "</b> = " + esc(w.t) + " <span class=\"ex\">(" + esc(w.pos) + ", " + esc(w.cefr) + ") " + exLine(w) + "</span>", 700);
+    await botMsg("<b class=\"vocab\">" + esc(dispTpy(w)) + "</b> = " + esc(w.t) + " <span class=\"ex\">(" + esc(w.pos) + ", " + esc(w.cefr) + ") " + exLine(w, true) + "</span>", 700);
     introEls.push(chat.lastElementChild);
     speakWord(w);
   }
@@ -1552,8 +1554,8 @@ document.getElementById("pybtn").addEventListener("click", async () => {
   if (!S.onboarded) return;
   S.pinyin = !pyOn(); save(); updatePyBtn();
   await botMsg(pyOn()
-    ? "拼 <b>Pinyin an</b> – chinesische Wörter zeige ich jetzt wieder mit Pinyin."
-    : "拼 <b>Pinyin aus</b> – ich zeige die Wörter nur noch in Zeichen (Hanzi). Antworten darfst du weiterhin in Pinyin tippen.");
+    ? "拼 <b>Pinyin an</b> – chinesische Wörter zeige ich überall mit Pinyin."
+    : "拼 <b>Pinyin aus</b> – beim <b>Lernen neuer Wörter</b> siehst du weiterhin das Pinyin, aber in den <b>Übungen und Rätseln</b> zeige ich die Vorschläge nur noch in Zeichen (Hanzi). So trainierst du das Erkennen. Antworten darfst du weiterhin in Pinyin tippen.");
 });
 
 /* ---------- Onboarding ---------- */
