@@ -672,7 +672,7 @@ async function exerciseMC(w, next, token){
       box.remove(); userMsg(dispTq(o));
       const ok = o.id === w.id;
       applyResult(w.id, ok); const g = gain(ok, XP.mc);
-      if (ok) await botMsg('<span class="fb-good">' + praise() + '</span><span class="ex">' + exLine(w) + "</span>" + comboTag(g.combo));
+      if (ok) await botMsg('<span class="fb-good">' + praise() + '</span> <b class="vocab">' + esc(dispT(w)) + "</b>" + '<span class="ex">' + exLine(w) + "</span>" + comboTag(g.combo));
       else await botMsg('<span class="fb-bad">Nicht ganz.</span> Richtig ist: <b class="vocab">' + esc(dispT(w)) + "</b>" + articleHint(w) + '<span class="ex">' + exLine(w) + "</span>");
       speakWord(w);
       const others = opts.filter(x => x.id !== w.id);
